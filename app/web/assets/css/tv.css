@@ -150,6 +150,7 @@ html:not(.tv-device) .learn-exit { font-size: 13px; padding: 8px 12px; }
   font-size: 2rem; font-weight: 800; color: #8E8E96;
   background: rgba(255,255,255,.06); border-radius: 1.2rem;
 }
+.option.no-letter .opt-text { flex: 1; min-width: 0; }
 .option.focused {
   -webkit-transform: scale(1.025); transform: scale(1.025);
   background: #1D1A16;

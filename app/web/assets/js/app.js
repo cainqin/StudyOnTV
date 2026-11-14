@@ -456,10 +456,9 @@
       learnOptions.className = 'options' + ((item.a || []).length > 4 ? ' many' : '') + (learnLongest > 26 ? ' wordy' : '');
       (item.a || []).forEach(function (value, index) {
         var visible = document.createElement('div');
-        visible.className = 'option answered' + (((item.correctIndices || []).indexOf(index) >= 0) ? ' right' : '');
-        var letter = document.createElement('span'); letter.className = 'letter'; letter.textContent = String.fromCharCode(65 + index);
+        visible.className = 'option answered no-letter' + (((item.correctIndices || []).indexOf(index) >= 0) ? ' right' : '');
         var label = document.createElement('span'); label.className = 'opt-text'; label.textContent = value;
-        visible.appendChild(letter); visible.appendChild(label); learnOptions.appendChild(visible);
+        visible.appendChild(label); learnOptions.appendChild(visible);
       });
       $('studyPanel').className = 'study-panel show';
       $('studyAnswer').textContent = '正确答案：' + (joined(item.correctTexts, item.type) || correctOf(item));
