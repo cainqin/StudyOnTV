@@ -613,7 +613,11 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "studyontv.db", n
         db.beginTransaction()
         var committed = false
         try {
-            if (mode == "replace") db.delete("questions", null, null)
+            if (mode == "replace") {
+                db.delete("questions", null, null)
+                // 整库替换后旧题组和轮换进度已失效，清掉未完成挑战/学习组，避免引用已删除题目。
+                db.execSQL("DELETE FROM kv WHERE k='active_round' OR k='learn_set' OR k LIKE 'rotation|%'")
+            }
             val stems = if (mode == "replace") HashMap<String, String>() else existingStems()
             for (i in 0 until items.length()) {
                 try {
