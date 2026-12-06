@@ -276,6 +276,71 @@ class LanServer(
             path == "/api/events" && method == "GET" -> {
                 return json(out, 200, JSONObject().put("items", store.recentEvents(q["limit"]?.toIntOrNull() ?: 50)))
             }
+            path == "/api/english/texts" && method == "GET" -> {
+                val all = q["all"] == "1"
+                return json(out, 200, JSONObject().put("items", store.englishTexts(!all)))
+            }
+            path == "/api/english/texts" && method == "POST" -> {
+                return try {
+                    val id = store.upsertEnglishText(JSONObject(body))
+                    json(out, 200, JSONObject().put("ok", true).put("id", id))
+                } catch (e: IllegalArgumentException) {
+                    json(out, 200, JSONObject().put("error", "bad_text").put("message", e.message ?: ""))
+                }
+            }
+            path.startsWith("/api/english/texts/") && method == "DELETE" -> {
+                val id = path.removePrefix("/api/english/texts/")
+                return json(out, 200, JSONObject().put("ok", store.deleteEnglishText(id)))
+            }
+            path == "/api/english/progress" && method == "GET" -> {
+                return json(out, 200, JSONObject().put("items", store.englishProgress(q["textId"] ?: "")))
+            }
+            path == "/api/english/progress" && method == "POST" -> {
+                val input = JSONObject(body)
+                val result = store.saveEnglishProgress(
+                    input.optString("textId"),
+                    input.optString("mode"),
+                    input.optString("scope"),
+                    input.optInt("sentenceIndex", -1),
+                    input.optBoolean("completed", false),
+                    input.optInt("attempts", 0)
+                )
+                return json(out, 200, result.put("ok", true))
+            }
+            path == "/api/english/recordings" && method == "POST" -> {
+                val input = JSONObject(body)
+                val id = store.addEnglishRecording(
+                    input.optString("textId"), input.optString("mode"), input.optString("scope"),
+                    input.optInt("sentenceIndex", -1), input.optString("fileName"),
+                    input.optLong("durationMs"), input.optLong("size")
+                )
+                return json(out, 200, JSONObject().put("ok", true).put("id", id))
+            }
+            path == "/api/english/recordings" && method == "GET" -> {
+                return json(out, 200, JSONObject().put("items", store.englishRecordings(q["textId"], q["mode"])))
+            }
+            path.startsWith("/api/english/recordings/") && method == "DELETE" -> {
+                val id = path.removePrefix("/api/english/recordings/")
+                return json(out, 200, JSONObject().put("ok", store.deleteRecording(id)))
+            }
+            path.startsWith("/api/english/recordings/") && method == "POST" && path.endsWith("/review") -> {
+                val id = path.removePrefix("/api/english/recordings/").removeSuffix("/review")
+                val review = JSONObject(body).optString("review")
+                return json(out, 200, JSONObject().put("ok", store.reviewRecording(id, review)))
+            }
+            path.startsWith("/api/english/recordings/") && method == "GET" && path.endsWith("/audio") -> {
+                val id = path.removePrefix("/api/english/recordings/").removeSuffix("/audio")
+                val file = store.englishRecordingFile(id) ?: return json(out, 404, err("recording_not_found"))
+                if (!file.exists()) return json(out, 404, err("recording_not_found"))
+                val bytes = file.readBytes()
+                return reply(out, 200, "audio/mp4; charset=binary", bytes, mapOf("Content-Length" to bytes.size.toString(), "Cache-Control" to "no-store"))
+            }
+            path == "/api/english/stats" && method == "GET" -> {
+                return json(out, 200, store.englishStats())
+            }
+            path == "/api/english/ocr" && method == "POST" -> {
+                return json(out, 200, JSONObject().put("ok", false).put("error", "ocr_unavailable").put("message", "拍照识别将在后续版本提供"))
+            }
             path == "/api/grading" && method == "GET" -> return json(out, 200, GradingService.settings(store).put("providers", GradingService.providers()))
             path == "/api/grading/test" && method == "POST" -> return json(out, 200, GradingService.test(store, JSONObject(body.ifEmpty { "{}" })))
             path == "/api/grading/models" && method == "POST" -> return json(out, 200, GradingService.models(store, JSONObject(body.ifEmpty { "{}" })))
@@ -300,6 +365,19 @@ class LanServer(
                 if (!parent && !control) return json(out, 403, err("forbidden").put("message", "请先用管理密码登录"))
                 val input = JSONObject(body.ifEmpty { "{}" })
                 val status = DeviceRuntime.learning.remote(input.optString("action"), input.optInt("minutes"), if (parent) "panel" else "integration")
+                GateService.refreshNow()
+                return json(out, 200, JSONObject().put("learning", status))
+            }
+            path == "/api/unlock" && method == "POST" -> {
+                // 设备本机「密码临时解锁」：仅在设备自身 WebView（带设备令牌）内可用，密码即时校验，不外发明文密码。
+                if (!deviceAccess) return json(out, 403, err("forbidden").put("message", "仅设备本机可使用密码解锁"))
+                val input = try { JSONObject(body.ifEmpty { "{}" }) } catch (e: Exception) { return json(out, 200, err("bad_json")) }
+                val action = input.optString("action", "unlock")
+                if (action != "unlock" && action != "cancel") return json(out, 200, err("bad_action").put("message", "未知操作"))
+                if (!AdminAuth.verify(context, input.optString("passphrase")))
+                    return json(out, 403, err("wrong_password").put("message", "密码不正确，连续错误 5 次后需等待一分钟"))
+                val minutes = input.optInt("minutes", 30).coerceIn(1, 24 * 60)
+                val status = DeviceRuntime.learning.remote(action, if (action == "cancel") 0 else minutes, "password")
                 GateService.refreshNow()
                 return json(out, 200, JSONObject().put("learning", status))
             }

@@ -1,7 +1,7 @@
 import {useEffect,useState,lazy,Suspense,type ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query';
-import {BookOpen,BookX,ClipboardCheck,SlidersHorizontal,ChartColumn,Leaf,LogOut,ArrowRight,LockKeyhole,Monitor,Gamepad2,Wifi,Settings,Sun,Moon,Laptop,ChevronsUpDown,Tv,Palette,KeyRound,CloudDownload,RadioTower,FileText,Bot,Eye,EyeOff} from 'lucide-react';
+import {BookOpen,BookX,BookOpenCheck,ClipboardCheck,SlidersHorizontal,ChartColumn,Leaf,LogOut,ArrowRight,LockKeyhole,Monitor,Gamepad2,Wifi,Settings,Sun,Moon,Laptop,ChevronsUpDown,Tv,Palette,KeyRound,CloudDownload,RadioTower,FileText,Bot,Eye,EyeOff} from 'lucide-react';
 import {Toaster,toast} from 'sonner';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
@@ -23,11 +23,12 @@ import LogsPage from './LogsPage';
 import AiSettings from './AiSettings';
 import FeedbackPanel from './FeedbackPanel';
 const RecordsPage=lazy(()=>import('./RecordsPage'));
+const RecitationPage=lazy(()=>import('./RecitationPage'));
 import './styles.css';
 
 const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:3000,refetchOnWindowFocus:false},mutations:{retry:false}}});
 
-type PageId='remote'|'rules'|'bank'|'wrong'|'grading'|'records'|'settings';
+type PageId='remote'|'rules'|'bank'|'wrong'|'grading'|'records'|'english'|'settings';
 const pages:{id:PageId,title:string,short:string,icon:any,description:string}[]=[
  {id:'remote',title:'首页',short:'首页',icon:Gamepad2,description:'状态、解锁与今日概览'},
  {id:'grading',title:'作答批改',short:'批改',icon:ClipboardCheck,description:'处理待批作业'},
@@ -35,6 +36,7 @@ const pages:{id:PageId,title:string,short:string,icon:any,description:string}[]=
  {id:'wrong',title:'错题本',short:'错题',icon:BookX,description:'待清与已清错题'},
  {id:'rules',title:'学习计划',short:'计划',icon:SlidersHorizontal,description:'任务、时段、范围与奖励'},
  {id:'records',title:'成长记录',short:'记录',icon:ChartColumn,description:'使用时间与学习进度'},
+ {id:'english',title:'英语背诵',short:'背诵',icon:BookOpenCheck,description:'课文管理、录音与背诵进度'},
  {id:'settings',title:'设置',short:'设置',icon:Settings,description:'设备、外观、更新与安全'}];
 type SectionId='device'|'display'|'update'|'security'|'integration'|'logs'|'ai';
 const sections:{id:SectionId,title:string,icon:any}[]=[{id:'device',title:'设备',icon:Tv},{id:'display',title:'界面与反馈',icon:Palette},{id:'update',title:'版本更新',icon:CloudDownload},{id:'security',title:'管理密码',icon:KeyRound},{id:'integration',title:'家庭自动化',icon:RadioTower},{id:'logs',title:'诊断日志',icon:FileText},{id:'ai',title:'模型 API（高级）',icon:Bot}];
@@ -63,7 +65,7 @@ function Login({onLogin,theme}:{onLogin:()=>void,theme:ReturnType<typeof useThem
  const[visible,setVisible]=useState(false),[accepted,setAccepted]=useState(true),[crashReports,setCrashReports]=useState(true),[document,setDocument]=useState<'terms'|'privacy'|null>(null);
  async function submit(e:any){e.preventDefault();if(busy)return;setError('');if(!accepted)return setError('请先同意用户协议和隐私政策');if(secret.length<6)return setError('请输入管理密码');setBusy(true);try{setHost(host);const result=await api('/api/auth','POST',{passphrase:secret,remember:true});setToken(result.token);saveSession(getHost(),result.token);setSecret('');onLogin();}catch(e:any){setError(e.message==='Failed to fetch'?'无法连接设备，请检查设备地址和 WiFi':e.message);}finally{setBusy(false);}}
  return <main className="login-page">
-  <header className="login-topbar"><div className="login-brand"><span className="brand-icon"><Leaf/></span><span>想玩挑战</span></div><ThemeSwitch {...theme}/></header>
+  <header className="login-topbar"><div className="login-brand"><span className="brand-icon"><Leaf/></span><span>挑玩战</span></div><ThemeSwitch {...theme}/></header>
   <div className="login-center"><section className="login-card" aria-labelledby="login-title">
    <div className="login-heading"><h1 id="login-title">登录家长管理</h1></div>
    <form onSubmit={submit} className="login-form">
@@ -80,9 +82,9 @@ function Login({onLogin,theme}:{onLogin:()=>void,theme:ReturnType<typeof useThem
 }
 
 function AppSidebar({page,go,pending,device,logout}:{page:PageId,go:(p:PageId)=>void,pending:number,device:any,logout:()=>void}){
- const groups:[string,PageId[]][]=[['学习',['remote','rules','bank','wrong','grading','records']],['系统',['settings']]];
+ const groups:[string,PageId[]][]=[['学习',['remote','rules','bank','wrong','grading','records','english']],['系统',['settings']]];
  return <Sidebar collapsible="icon" variant="sidebar">
-  <SidebarHeader><SidebarMenu><SidebarMenuItem><SidebarMenuButton size="lg" onClick={()=>go('remote')} tooltip="想玩挑战"><span className="brand-icon size-8 rounded-lg"><Leaf className="size-4"/></span><div className="grid flex-1 text-start text-sm leading-tight"><span className="truncate font-semibold">想玩挑战</span><span className="truncate text-xs text-muted-foreground">家长管理</span></div></SidebarMenuButton></SidebarMenuItem></SidebarMenu></SidebarHeader>
+  <SidebarHeader><SidebarMenu><SidebarMenuItem><SidebarMenuButton size="lg" onClick={()=>go('remote')} tooltip="挑玩战"><span className="brand-icon size-8 rounded-lg"><Leaf className="size-4"/></span><div className="grid flex-1 text-start text-sm leading-tight"><span className="truncate font-semibold">挑玩战</span><span className="truncate text-xs text-muted-foreground">家长管理</span></div></SidebarMenuButton></SidebarMenuItem></SidebarMenu></SidebarHeader>
   <SidebarContent>{groups.map(([label,ids])=><SidebarGroup key={label}><SidebarGroupLabel>{label}</SidebarGroupLabel><SidebarMenu>{ids.map(id=>{const p=pages.find(x=>x.id===id)!;return <SidebarMenuItem key={id}><SidebarMenuButton isActive={page===id} tooltip={p.title} onClick={()=>go(id)}><p.icon/><span>{p.title}</span></SidebarMenuButton>{id==='grading'&&pending>0&&<SidebarMenuBadge>{pending}</SidebarMenuBadge>}</SidebarMenuItem>;})}</SidebarMenu></SidebarGroup>)}</SidebarContent>
   <SidebarFooter><SidebarMenu><SidebarMenuItem><DeviceMenu device={device} logout={logout} side="right"><SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent"><span className="flex size-8 items-center justify-center rounded-lg bg-secondary"><Tv className="size-4"/></span><div className="grid flex-1 text-start text-sm leading-tight"><span className="truncate font-semibold">{device?.name||'被控设备'}</span><span className="truncate text-xs text-muted-foreground"><span className="status-dot"/>{getHost()}</span></div><ChevronsUpDown className="ms-auto size-4"/></SidebarMenuButton></DeviceMenu></SidebarMenuItem></SidebarMenu></SidebarFooter>
   <SidebarRail/>
@@ -123,6 +125,7 @@ function Dashboard({sessionId,logout,theme}:{sessionId:number,logout:()=>void,th
     {page==='wrong'&&<WrongBook sessionId={sessionId}/>}
     {page==='grading'&&<GradingPage sessionId={sessionId}/>}
     {page==='records'&&<Suspense fallback={<p className="empty-state">正在读取记录…</p>}><RecordsPage sessionId={sessionId}/></Suspense>}
+    {page==='english'&&<Suspense fallback={<p className="empty-state">正在读取英语背诵…</p>}><RecitationPage sessionId={sessionId}/></Suspense>}
     {page==='settings'&&<SettingsPage section={section} go={go} sessionId={sessionId} state={state.data} logout={logout}/>}
    </main>
   </SidebarInset>

@@ -22,6 +22,13 @@ object Pgyer {
     private const val SDK_API_KEY = "305092bc73c180b55c26012a94809131"
 
     fun info(context: Context, current: String, currentCode: Int): Updater.Info? {
+        // 该 appKey 目前指向外部同名应用（线上版本 v0.6.3），与本项目源码不一致，
+        // 会造成“发现新版本”误报和下载失败。在拿到本项目自己的蒲公英应用前先禁用。
+        return null
+    }
+
+    @Suppress("unused")
+    private fun disabledCheckInfo(context: Context, current: String, currentCode: Int): Updater.Info? {
         val form = listOf(
             "_api_key" to SDK_API_KEY,
             "agKey" to appKey,

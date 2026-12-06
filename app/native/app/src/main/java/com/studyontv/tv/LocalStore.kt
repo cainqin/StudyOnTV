@@ -10,7 +10,7 @@ import java.util.Calendar
 import java.util.UUID
 import java.io.File
 
-class LocalStore(context: Context) : SQLiteOpenHelper(context, "studyontv.db", null, 6) {
+class LocalStore(context: Context) : SQLiteOpenHelper(context, "studyontv.db", null, 7) {
     private val appContext = context.applicationContext
     companion object {
         val DEFAULT_PRAISE = listOf("太棒了！", "答对啦！", "完全正确！", "真厉害！", "好样的，继续保持！", "漂亮！你越来越熟练了")
@@ -25,6 +25,7 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "studyontv.db", n
         createReviews(db)
         createProgress(db)
         createWrongQuestions(db)
+        createEnglish(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -33,6 +34,14 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "studyontv.db", n
         if (oldVersion < 4) createProgress(db)
         if (oldVersion < 5) compactUsage(db)
         if (oldVersion < 6) createWrongQuestions(db)
+        if (oldVersion < 7) createEnglish(db)
+    }
+
+    private fun createEnglish(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE english_texts(id TEXT PRIMARY KEY, title TEXT NOT NULL, grade TEXT, unit TEXT, content TEXT NOT NULL, translation TEXT, sentences TEXT, enabled INTEGER DEFAULT 1, created_at INTEGER)")
+        db.execSQL("CREATE TABLE english_progress(text_id TEXT NOT NULL, mode TEXT NOT NULL, scope TEXT NOT NULL, sentence_index INTEGER NOT NULL, attempts INTEGER DEFAULT 0, completed INTEGER DEFAULT 0, updated_at INTEGER, PRIMARY KEY(text_id, mode, scope, sentence_index))")
+        db.execSQL("CREATE TABLE english_recordings(id TEXT PRIMARY KEY, text_id TEXT NOT NULL, mode TEXT NOT NULL, scope TEXT NOT NULL, sentence_index INTEGER, file_name TEXT NOT NULL, duration_ms INTEGER, size INTEGER, parent_review TEXT, created_at INTEGER)")
+        db.execSQL("CREATE INDEX idx_english_recordings_text ON english_recordings(text_id)")
     }
 
     private fun createWrongQuestions(db: SQLiteDatabase) {
@@ -829,6 +838,163 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "studyontv.db", n
             out.put(stats(start, cal.timeInMillis).put("label", label))
         }
         return out
+    }
+
+    /* ---------- 英语背诵 ---------- */
+
+    fun englishRecordingDir(): File = File(appContext.filesDir, "english-recordings").apply { if (!exists()) mkdirs() }
+
+    fun englishTexts(enabledOnly: Boolean = false): JSONArray {
+        val out = JSONArray()
+        val where = if (enabledOnly) "enabled=1" else "1=1"
+        readableDatabase.rawQuery("SELECT id,title,grade,unit,content,translation,sentences,enabled,created_at FROM english_texts WHERE $where ORDER BY created_at ASC, id ASC", null).use { c ->
+            while (c.moveToNext()) {
+                out.put(JSONObject()
+                    .put("id", c.getString(0)).put("title", c.getString(1))
+                    .put("grade", c.getString(2) ?: "").put("unit", c.getString(3) ?: "")
+                    .put("content", c.getString(4)).put("translation", c.getString(5) ?: "")
+                    .put("sentences", try { JSONArray(c.getString(6) ?: "[]") } catch (_: Exception) { JSONArray() })
+                    .put("enabled", c.getInt(7) != 0).put("createdAt", c.getLong(8)))
+            }
+        }
+        return out
+    }
+
+    fun englishText(id: String): JSONObject? {
+        readableDatabase.rawQuery("SELECT id,title,grade,unit,content,translation,sentences,enabled,created_at FROM english_texts WHERE id=?", arrayOf(id)).use { c ->
+            if (!c.moveToFirst()) return null
+            return JSONObject()
+                .put("id", c.getString(0)).put("title", c.getString(1))
+                .put("grade", c.getString(2) ?: "").put("unit", c.getString(3) ?: "")
+                .put("content", c.getString(4)).put("translation", c.getString(5) ?: "")
+                .put("sentences", try { JSONArray(c.getString(6) ?: "[]") } catch (_: Exception) { JSONArray() })
+                .put("enabled", c.getInt(7) != 0).put("createdAt", c.getLong(8))
+        }
+    }
+
+    fun upsertEnglishText(input: JSONObject): String {
+        val id = input.optString("id").takeIf { it.isNotEmpty() } ?: UUID.randomUUID().toString()
+        val title = input.optString("title").trim()
+        val content = input.optString("content").trim()
+        require(title.isNotEmpty() && content.isNotEmpty()) { "标题和英文原文不能为空" }
+        val values = ContentValues().apply {
+            put("id", id)
+            put("title", title)
+            put("grade", input.optString("grade").trim())
+            put("unit", input.optString("unit").trim())
+            put("content", content)
+            put("translation", input.optString("translation").trim())
+            put("sentences", (input.optJSONArray("sentences") ?: JSONArray()).toString())
+            put("enabled", if (input.optBoolean("enabled", true)) 1 else 0)
+            put("created_at", input.optLong("createdAt", System.currentTimeMillis()))
+        }
+        writableDatabase.insertWithOnConflict("english_texts", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        return id
+    }
+
+    fun deleteEnglishText(id: String): Boolean {
+        val recordings = englishRecordings(id)
+        for (i in 0 until recordings.length()) {
+            englishRecordingFile(recordings.optJSONObject(i).optString("id"))?.delete()
+        }
+        writableDatabase.delete("english_recordings", "text_id=?", arrayOf(id))
+        writableDatabase.delete("english_progress", "text_id=?", arrayOf(id))
+        return writableDatabase.delete("english_texts", "id=?", arrayOf(id)) > 0
+    }
+
+    fun englishProgress(textId: String): JSONArray {
+        val out = JSONArray()
+        readableDatabase.rawQuery("SELECT text_id,mode,scope,sentence_index,attempts,completed,updated_at FROM english_progress WHERE text_id=? ORDER BY sentence_index ASC", arrayOf(textId)).use { c ->
+            while (c.moveToNext()) out.put(JSONObject()
+                .put("textId", c.getString(0)).put("mode", c.getString(1)).put("scope", c.getString(2))
+                .put("sentenceIndex", c.getInt(3)).put("attempts", c.getInt(4)).put("completed", c.getInt(5) != 0)
+                .put("updatedAt", c.getLong(6)))
+        }
+        return out
+    }
+
+    fun saveEnglishProgress(textId: String, mode: String, scope: String, sentenceIndex: Int, completed: Boolean, attempts: Int): JSONObject {
+        val values = ContentValues().apply {
+            put("text_id", textId); put("mode", mode); put("scope", scope); put("sentence_index", sentenceIndex)
+            put("attempts", attempts.coerceAtLeast(0)); put("completed", if (completed) 1 else 0); put("updated_at", System.currentTimeMillis())
+        }
+        writableDatabase.insertWithOnConflict("english_progress", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        return JSONObject().put("textId", textId).put("mode", mode).put("scope", scope).put("sentenceIndex", sentenceIndex)
+            .put("completed", completed).put("attempts", attempts)
+    }
+
+    fun englishRecordings(textId: String? = null, mode: String? = null): JSONArray {
+        val out = JSONArray()
+        val where = StringBuilder("1=1")
+        val args = mutableListOf<String>()
+        if (!textId.isNullOrEmpty()) { where.append(" AND text_id=?"); args.add(textId) }
+        if (!mode.isNullOrEmpty()) { where.append(" AND mode=?"); args.add(mode) }
+        readableDatabase.rawQuery("SELECT id,text_id,mode,scope,sentence_index,file_name,duration_ms,size,parent_review,created_at FROM english_recordings WHERE $where ORDER BY created_at DESC, id DESC", args.toTypedArray()).use { c ->
+            while (c.moveToNext()) out.put(JSONObject()
+                .put("id", c.getString(0)).put("textId", c.getString(1)).put("mode", c.getString(2)).put("scope", c.getString(3))
+                .put("sentenceIndex", c.getInt(4)).put("fileName", c.getString(5))
+                .put("durationMs", c.getLong(6)).put("size", c.getLong(7))
+                .put("parentReview", c.getString(8) ?: "").put("createdAt", c.getLong(9)))
+        }
+        return out
+    }
+
+    fun addEnglishRecording(textId: String, mode: String, scope: String, sentenceIndex: Int, fileName: String, durationMs: Long, size: Long): String {
+        val id = UUID.randomUUID().toString()
+        val values = ContentValues().apply {
+            put("id", id); put("text_id", textId); put("mode", mode); put("scope", scope); put("sentence_index", sentenceIndex)
+            put("file_name", fileName); put("duration_ms", durationMs); put("size", size); put("created_at", System.currentTimeMillis())
+        }
+        writableDatabase.insert("english_recordings", null, values)
+        pruneEnglishRecordings(textId)
+        return id
+    }
+
+    fun englishRecordingFile(id: String): File? {
+        val name = readableDatabase.rawQuery("SELECT file_name FROM english_recordings WHERE id=?", arrayOf(id)).use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        } ?: return null
+        return File(englishRecordingDir(), name)
+    }
+
+    fun reviewRecording(id: String, review: String): Boolean {
+        val values = ContentValues().apply { put("parent_review", review) }
+        return writableDatabase.update("english_recordings", values, "id=?", arrayOf(id)) > 0
+    }
+
+    fun deleteRecording(id: String): Boolean {
+        englishRecordingFile(id)?.delete()
+        return writableDatabase.delete("english_recordings", "id=?", arrayOf(id)) > 0
+    }
+
+    fun pruneEnglishRecordings(textId: String, keep: Int = 50, days: Int = 30) {
+        val cutoff = System.currentTimeMillis() - days.toLong() * 24L * 60L * 60L * 1000L
+        val ids = mutableListOf<String>()
+        readableDatabase.rawQuery("SELECT id,created_at FROM english_recordings WHERE text_id=? AND (created_at<? OR id NOT IN (SELECT id FROM english_recordings WHERE text_id=? ORDER BY created_at DESC, id DESC LIMIT ?)) ORDER BY created_at DESC", arrayOf(textId, cutoff.toString(), textId, keep.toString())).use { c ->
+            while (c.moveToNext()) ids.add(c.getString(0))
+        }
+        ids.forEach { id ->
+            englishRecordingFile(id)?.delete()
+            writableDatabase.delete("english_recordings", "id=?", arrayOf(id))
+        }
+    }
+
+    fun englishStats(): JSONObject {
+        val texts = englishTexts()
+        var readDone = 0
+        var reciteDone = 0
+        var fullDone = 0
+        var recordings = 0
+        readableDatabase.rawQuery("SELECT mode,scope,completed FROM english_progress", null).use { c ->
+            while (c.moveToNext()) {
+                val mode = c.getString(0); val scope = c.getString(1); val done = c.getInt(2) != 0
+                if (!done) continue
+                when { mode == "read" -> readDone++; mode == "recite" && scope == "sentence" -> reciteDone++; mode == "recite" && scope == "full" -> fullDone++ }
+            }
+        }
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM english_recordings", null).use { c -> if (c.moveToFirst()) recordings = c.getInt(0) }
+        return JSONObject().put("texts", texts.length()).put("readDone", readDone).put("reciteDone", reciteDone)
+            .put("fullDone", fullDone).put("recordings", recordings)
     }
 
     fun startOfToday(): Long = Calendar.getInstance().apply {

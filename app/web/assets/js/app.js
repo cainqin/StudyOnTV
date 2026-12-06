@@ -2,7 +2,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var all = function (selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); };
-  var state = { screen: '', round: null, config: {}, learning: {}, busy: false, selected: [], version: 0, awaiting: false, reviewed: false, review: null, draft: null, flow: '', tier: 0, challenge: null, result: null, retry: null };
+  var state = { screen: '', round: null, config: {}, learning: {}, busy: false, selected: [], version: 0, awaiting: false, reviewed: false, review: null, draft: null, flow: '', tier: 0, challenge: null, result: null, retry: null, unlock: { minutes: 30, mode: 'unlock' } };
   var toastTimer, nextTimer, taps = 0, lastTap = 0, upTaps = 0, lastUpTap = 0;
   function nativeCall(name, args) {
     var bridge = window.SOTVNative;
@@ -102,17 +102,7 @@
       if (result.reviewed) return reviewed(result);
       state.awaiting = false; state.reviewed = false;
       if (result.blocked) return lock(result.blocked);
-      if (result.free) {
-        // 「只在这段时间内需要先答题」模式下的时段外：不管控
-        state.lockReason = '';
-        var ov = state.learning.override;
-        show('lock'); icon($('lockIcon'), 'check');
-        $('lockTitle').textContent = ov && ov.mode === 'unlock' ? '家长已临时解锁' : '现在是自由时段';
-        $('lockDesc').textContent = ov && ov.mode === 'unlock' ? left2(ov.remainingSeconds) + '，到时自动恢复学习规则' : '每天 ' + state.config.windowStart + ' — ' + state.config.windowEnd + ' 需要先完成学习任务，其余时间可以直接使用';
-        $('lockNote').textContent = '';
-        $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="home">返回桌面</button>';
-        focusDefault(); return;
-      }
+      if (result.free) { showFree(); return; }
       if (result.watching) {
         state.lockReason = '';
         state.watchScreen = true;
@@ -238,6 +228,16 @@
       wrong.className = 'btn btn-ghost focusable'; wrong.setAttribute('data-action', 'wrong-list');
       wrong.textContent = '错题挑战 / 练习（' + ch.wrongRemaining + '）';
       actions.appendChild(wrong);
+    }
+    var english = document.createElement('button');
+    english.className = 'btn btn-ghost focusable'; english.setAttribute('data-action', 'english');
+    english.textContent = '英语背诵';
+    actions.appendChild(english);
+    if (!isTv()) {
+      var unlock = document.createElement('button');
+      unlock.className = 'btn btn-ghost focusable'; unlock.setAttribute('data-action', 'unlock-open');
+      unlock.textContent = '家长临时解锁';
+      actions.appendChild(unlock);
     }
     if ((state.learning.remainingSeconds || 0) > 0) {
       var use = document.createElement('button');
@@ -690,7 +690,7 @@
       $('lockTitle').textContent = '家长已暂停使用';
       $('lockDesc').textContent = ov.remainingSeconds > 0 ? left2(ov.remainingSeconds) + '后自动恢复' : '需要使用时，请找家长解锁';
       $('lockNote').textContent = '';
-      $('lockActions').innerHTML = '';
+      $('lockActions').innerHTML = unlockOpenButton();
       focusDefault(); return;
     }
     icon($('lockIcon'), reason === 'schedule' ? 'clock' : 'hourglass');
@@ -703,11 +703,83 @@
     $('lockDesc').textContent = when ? '下次可用：' + when : reason === 'challenge_attempts' ? '今天已经挑战 ' + (challengeInfo().maxAttempts || 3) + ' 次，可以先去学习或看错题，明天再来。' : reason === 'timeup' ? '完成学习任务后才能使用设备' : '现在暂不可用';
     $('lockNote').textContent = state.config.allDay ? '' : '可用时段 ' + state.config.windowStart + ' — ' + state.config.windowEnd;
     if (reason === 'challenge_attempts' && flowEnabled()) {
-      $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="back-home">返回任务中心</button>';
+      $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="back-home">返回任务中心</button>' + unlockOpenButton();
     } else {
-      $('lockActions').innerHTML = reason === 'timeup' ? '<button class="btn btn-primary focusable" data-action="retry">开始答题</button>' : '';
+      $('lockActions').innerHTML = (reason === 'timeup' ? '<button class="btn btn-primary focusable" data-action="retry">开始答题</button>' : '') + unlockOpenButton();
     }
     focusDefault();
+  }
+  function showFree() {
+    // 自由时段 / 家长已临时解锁：显示锁屏页的“可用”状态（含取消临时解锁按钮）
+    state.lockReason = '';
+    var ov = state.learning.override;
+    show('lock'); icon($('lockIcon'), 'check');
+    $('lockTitle').textContent = ov && ov.mode === 'unlock' ? '家长已临时解锁' : '现在是自由时段';
+    $('lockDesc').textContent = ov && ov.mode === 'unlock' ? left2(ov.remainingSeconds) + '，到时自动恢复学习规则' : '每天 ' + state.config.windowStart + ' — ' + state.config.windowEnd + ' 需要先完成学习任务，其余时间可以直接使用';
+    $('lockNote').textContent = '';
+    $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="home">返回桌面</button>' + unlockCancelButton();
+    focusDefault();
+  }
+  /* ---------- 家长临时解锁（手机 / 平板，输入管理密码即时解锁，无需另一台电脑） ---------- */
+  function unlockOpenButton() {
+    if (isTv()) return '';
+    return '<button class="btn btn-ghost focusable" data-action="unlock-open">家长临时解锁</button>';
+  }
+  function unlockCancelButton() {
+    if (isTv()) return '';
+    var ov = state.learning.override || {};
+    if (ov.mode === 'unlock' || ov.mode === 'indefinite') {
+      return '<button class="btn btn-ghost focusable" data-action="unlock-open" data-cancel="1">取消临时解锁</button>';
+    }
+    return '';
+  }
+  function openUnlock(cancel) {
+    state.unlock.mode = cancel ? 'cancel' : 'unlock';
+    state.unlock.minutes = 30;
+    state.unlock.from = cancel ? 'free' : state.screen;   // 返回目标：free（取消解锁）/ lock / home
+    state.unlock.fromReason = state.lockReason || '';
+    $('unlockError').textContent = '';
+    $('unlockPass').value = '';
+    renderUnlock();
+    show('unlock');
+    try { $('unlockPass').focus(); } catch (e) {}
+  }
+  function renderUnlock() {
+    var cancel = state.unlock.mode === 'cancel';
+    $('unlockTitle').textContent = cancel ? '取消临时解锁' : '家长临时解锁';
+    $('unlockDesc').textContent = cancel ? '输入管理密码，恢复学习规则。' : '输入管理密码，临时解锁设备使用时间，到点自动恢复学习规则。';
+    $('unlockDurations').style.display = cancel ? 'none' : '';
+    var minutes = state.unlock.minutes;
+    $('unlockDurations').innerHTML = [15, 30, 60].map(function (m) {
+      return '<button class="btn ' + (m === minutes ? 'btn-primary' : 'btn-ghost') + ' focusable" data-action="unlock-min" data-minutes="' + m + '">' + m + ' 分钟</button>';
+    }).join('');
+    $('unlockActions').innerHTML = '<button class="btn btn-ghost focusable" data-action="unlock-back">返回</button>' +
+      '<button class="btn btn-primary focusable" data-action="unlock-submit">' + (cancel ? '确认取消' : '确认解锁') + '</button>';
+  }
+  function submitUnlock() {
+    if (state.busy) return;
+    var pass = ($('unlockPass').value || '').trim();
+    if (pass.length < 6) { $('unlockError').textContent = '请输入 6–64 位管理密码'; return; }
+    state.busy = true;
+    $('unlockError').textContent = '';
+    request('/api/unlock', { action: state.unlock.mode, passphrase: pass, minutes: state.unlock.minutes }, function (error, result) {
+      state.busy = false;
+      if (error) { $('unlockError').textContent = error; return; }
+      state.learning = result.learning || state.learning;
+      state.challenge = (state.learning && state.learning.challenge) || state.challenge;
+      pill();
+      toast(state.unlock.mode === 'cancel' ? '已恢复学习规则' : '已临时解锁 ' + state.unlock.minutes + ' 分钟');
+      state.unlock.mode = 'unlock';
+      start();
+    });
+  }
+  function unlockBack() {
+    $('unlockPass').value = '';
+    $('unlockError').textContent = '';
+    state.busy = false;
+    if (state.unlock.from === 'home') { home(); return; }
+    if (state.unlock.from === 'free') { showFree(); return; }
+    lock(state.unlock.fromReason || 'timeup');
   }
   function pair() {
     var raw = nativeCall('lanInfo'), info;
@@ -823,6 +895,22 @@
     if (action === 'home') nativeCall('exitToLauncher');
     if (action === 'resume') nativeCall('resumePrevious');
     if (action === 'quiz') { if (state.screen === 'pair') nativeCall('backToQuiz'); else start(); }
+    if (action === 'english') { showEnglishHome(); return; }
+    if (action === 'english-back') { englishBack(); return; }
+    if (action === 'english-open') { englishOpen(el.getAttribute('data-text')); return; }
+    if (action === 'english-read') { englishStart('read'); return; }
+    if (action === 'english-recite') { englishStart('recite'); return; }
+    if (action === 'english-full') { englishStart('full'); return; }
+    if (action === 'english-play') { nativeCall('speakEnglish', [state.english.sentence, 0.9]); return; }
+    if (action === 'english-hint') { englishHint(); return; }
+    if (action === 'english-record') { englishRecord(); return; }
+    if (action === 'english-replay') { if (state.english.recordingId) nativeCall('playRecording', [state.english.recordingId]); return; }
+    if (action === 'english-mark') { englishMark(); return; }
+    if (action === 'english-next') { englishNext(); return; }
+    if (action === 'unlock-open') { openUnlock(el.getAttribute('data-cancel') === '1'); return; }
+    if (action === 'unlock-min') { state.unlock.minutes = +el.getAttribute('data-minutes') || 30; renderUnlock(); return; }
+    if (action === 'unlock-back') { unlockBack(); return; }
+    if (action === 'unlock-submit') { submitUnlock(); return; }
   }
   function route() {
     window.clearTimeout(nextTimer); state.busy = false; hideFeedback();
@@ -866,6 +954,9 @@
         } else if (!event.repeat) upTaps = 0;
       } else if (event.keyCode === 13) { if (!event.repeat) activate(); } else return;
       event.preventDefault();
+    });
+    $('unlockPass').addEventListener('keydown', function (event) {
+      if (event.keyCode === 13) { event.preventDefault(); submitUnlock(); }
     });
     var info = nativeCall('deviceInfo');
     if (info && JSON.parse(info).platform === 'android-tv') document.documentElement.classList.add('tv-device');
@@ -912,6 +1003,164 @@
       });
     }, 1000);
   }
+  /* ---------- 英语背诵 ---------- */
+  state.english = { texts: [], text: null, mode: '', scope: 'sentence', idx: 0, sentences: [], recordingId: null, recording: false, hintUsed: 0 };
+
+  function englishSentences(text) {
+    if (text.sentences && text.sentences.length) return text.sentences.map(function (s) { return typeof s === 'string' ? s : (s.en || s.text || ''); }).filter(Boolean);
+    return (text.content || '').split(/[.!?]+[\s]*/).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+
+  function showEnglishHome() {
+    state.round = null; state.flow = ''; state.busy = false;
+    state.english.text = null; state.english.mode = ''; state.english.scope = 'sentence';
+    state.english.recordingId = null; state.english.recording = false;
+    show('english'); window.scrollTo(0, 0);
+    $('englishTitle').textContent = '英语背诵';
+    $('englishDesc').textContent = '先朗读，再背诵；录音只保存在本机。';
+    $('englishActions').innerHTML = '<button class="btn btn-ghost focusable" data-action="english-back">返回挑战</button>';
+    request('/api/english/texts?enabled=1', null, function (error, result) {
+      if (error) { $('englishBody').innerHTML = '<p class="home-desc">' + escapeHtml(error) + '</p>'; return; }
+      state.english.texts = result.items || [];
+      var body = $('englishBody');
+      if (!state.english.texts.length) { body.innerHTML = '<p class="home-desc">还没有英语课文，请在家长面板录入。</p>'; return; }
+      body.innerHTML = state.english.texts.map(function (t) {
+        return '<button class="btn btn-ghost focusable english-card" data-action="english-open" data-text="' + t.id + '">' +
+          '<b>' + escapeHtml(t.title) + '</b>' +
+          '<span class="english-card-sub">' + escapeHtml(t.grade || '') + (t.unit ? ' · ' + escapeHtml(t.unit) : '') + '</span></button>';
+      }).join('');
+      focusDefault();
+    });
+  }
+
+  function englishBack() {
+    // 在课文详情 / 朗读 / 背诵里返回课文列表；在列表里返回挑战页
+    if (state.english.text) { showEnglishHome(); return; }
+    home();
+  }
+
+  function englishOpen(id) {
+    var text = state.english.texts.filter(function (t) { return t.id === id; })[0];
+    if (!text) return;
+    state.english.text = text;
+    state.english.sentences = englishSentences(text);
+    show('english'); window.scrollTo(0, 0);
+    $('englishTitle').textContent = text.title;
+    $('englishDesc').textContent = '共 ' + state.english.sentences.length + ' 句。朗读完成后才能背诵。';
+    $('englishBody').innerHTML =
+      '<div class="english-para">' + escapeHtml(text.content) + '</div>' +
+      (text.translation ? '<div class="english-trans">' + escapeHtml(text.translation) + '</div>' : '');
+    $('englishActions').innerHTML =
+      '<button class="btn btn-ghost focusable" data-action="english-back">返回</button>' +
+      '<button class="btn btn-primary focusable" data-action="english-read">朗读练习</button>' +
+      '<button class="btn btn-ghost focusable" data-action="english-recite">逐句背诵</button>' +
+      '<button class="btn btn-ghost focusable" data-action="english-full">全文背诵</button>';
+    focusDefault();
+  }
+
+  function englishStart(mode) {
+    var text = state.english.text; if (!text) return;
+    state.english.mode = mode === 'read' ? 'read' : 'recite';
+    state.english.scope = mode === 'full' ? 'full' : 'sentence';
+    state.english.idx = mode === 'full' ? 0 : state.english.idx;
+    state.english.recordingId = null;
+    state.english.hintUsed = 0;
+    englishRender();
+  }
+
+  function englishRender() {
+    var e = state.english;
+    show('english'); window.scrollTo(0, 0);
+    if (e.scope === 'full') {
+      $('englishTitle').textContent = e.text.title + ' · 全文背诵';
+      $('englishDesc').textContent = '隐藏全文，整段录音后对照。';
+      $('englishBody').innerHTML = '<p class="home-desc">请合上课本，朗读整篇课文。</p>';
+      $('englishActions').innerHTML =
+        '<button class="btn btn-ghost focusable" data-action="english-back">返回</button>' +
+        '<button class="btn btn-primary focusable" data-action="english-record">开始录音</button>' +
+        '<button class="btn btn-ghost focusable" data-action="english-replay">播放录音</button>' +
+        '<button class="btn btn-ghost focusable" data-action="english-mark">完成全文</button>';
+      focusDefault(); return;
+    }
+    var sentence = e.sentences[e.idx] || '';
+    var visible = e.mode === 'read' ? sentence : englishMask(sentence);
+    $('englishTitle').textContent = e.text.title + (e.mode === 'read' ? ' · 朗读' : ' · 背诵') + ' · 第 ' + (e.idx + 1) + ' / ' + e.sentences.length + ' 句';
+    $('englishDesc').textContent = e.mode === 'read' ? '看着原文朗读并录音。' : '遮住原文，凭记忆背诵并录音。';
+    $('englishBody').innerHTML = '<div class="english-sentence">' + escapeHtml(visible) + '</div>';
+    var actions = '<button class="btn btn-ghost focusable" data-action="english-back">返回</button>';
+    if (e.mode === 'read') actions += '<button class="btn btn-ghost focusable" data-action="english-play">播放示范</button>';
+    if (e.mode === 'recite') actions += '<button class="btn btn-ghost focusable" data-action="english-hint">提示</button>';
+    actions += '<button class="btn btn-primary focusable" data-action="english-record">开始录音</button>' +
+      '<button class="btn btn-ghost focusable" data-action="english-replay">播放录音</button>' +
+      '<button class="btn btn-ghost focusable" data-action="english-mark">我背会了</button>';
+    $('englishActions').innerHTML = actions;
+    focusDefault();
+  }
+
+  function englishMask(sentence) {
+    var words = sentence.split(/\s+/);
+    return words.map(function (w, i) {
+      var clean = w.replace(/[^A-Za-z]/g, '');
+      if (!clean) return w;
+      var shown = i === 0 ? clean.slice(0, 1) + clean.slice(1).replace(/./g, '_') : clean.slice(0, 1);
+      return shown + w.slice(clean.length);
+    }).join(' ');
+  }
+
+  function englishHint() {
+    state.english.hintUsed++;
+    var sentence = state.english.sentences[state.english.idx] || '';
+    $('englishDesc').textContent = '已使用 ' + state.english.hintUsed + ' 次提示。';
+    $('englishBody').innerHTML = '<div class="english-sentence">' + escapeHtml(sentence) + '</div>';
+  }
+
+  function englishRecord() {
+    var e = state.english;
+    if (!e.recording) {
+      var res = nativeCall('startRecording');
+      var parsed = res ? JSON.parse(res) : null;
+      if (parsed && parsed.ok) {
+        e.recording = true;
+        toast('录音中…');
+        var btn = document.querySelector('[data-action="english-record"]');
+        if (btn) btn.textContent = '停止录音';
+      } else {
+        toast(parsed && parsed.error === 'no_permission' ? '请先允许麦克风权限' : (parsed ? parsed.error : '无法录音'));
+        nativeCall('requestRecordPermission');
+      }
+      return;
+    }
+    var out = nativeCall('stopRecording');
+    var meta = out ? JSON.parse(out) : null;
+    e.recording = false;
+    var btn = document.querySelector('[data-action="english-record"]');
+    if (btn) btn.textContent = '重新录音';
+    if (!meta || !meta.ok) { toast('录音失败'); return; }
+    request('/api/english/recordings', {
+      textId: e.text.id, mode: e.mode, scope: e.scope, sentenceIndex: e.scope === 'full' ? -1 : e.idx,
+      fileName: meta.fileName, durationMs: meta.durationMs, size: meta.size
+    }, function (error, result) {
+      if (error) { toast(error); return; }
+      e.recordingId = result.id;
+      toast('录音已保存');
+    });
+  }
+
+  function englishMark() {
+    var e = state.english;
+    request('/api/english/progress', {
+      textId: e.text.id, mode: e.mode, scope: e.scope, sentenceIndex: e.scope === 'full' ? -1 : e.idx,
+      completed: true, attempts: 1
+    }, function (error) {
+      if (error) { toast(error); return; }
+      if (e.scope === 'full') { toast('全文背诵完成'); showEnglishHome(); return; }
+      if (e.idx + 1 < e.sentences.length) { e.idx++; e.recordingId = null; englishRender(); }
+      else { toast(e.mode === 'read' ? '朗读完成' : '背诵完成'); showEnglishHome(); }
+    });
+  }
+
+  function englishNext() { englishMark(); }
+
   window.SOTV_INPUT = function (result, token) {
     // 原生侧靠这个标记确认注入成功，失败会重试（部分电视 WebView 切回来时 JS 尚未就绪）
     if (token) window.__sotvAck = token;
@@ -924,7 +1173,7 @@
   };
   window.SOTV_UPDATE = function (info) { if (!info || !info.latest) return; window.currentUpdate = info;
     try { if (!info.force && window.localStorage.getItem('sotv_update_dismissed') === info.latest) return; } catch (e) {} $('updateText').textContent = '发现新版本 v' + info.latest; $('updateTip').className = 'update-tip show'; };
-  window.TV = { move: move, select: function () { activate(); }, back: function () { if (!state.learning.reason && (state.learning.remainingSeconds > 0 || state.learning.free)) nativeCall('exitToLauncher'); else toast('现在暂不可用'); }, state: state };
+  window.TV = { move: move, select: function () { activate(); }, back: function () { if (state.screen === 'unlock') { unlockBack(); return; } if (state.screen === 'english') { englishBack(); return; } if (state.screen === 'wrong' || state.screen === 'result') { home(); return; } if (!state.learning.reason && (state.learning.remainingSeconds > 0 || state.learning.free)) nativeCall('exitToLauncher'); else toast('现在暂不可用'); }, state: state };
   window.SOTV_RESUME = function () { if (document.readyState === 'complete' && !state.busy && state.screen !== 'pair') route(); };
   window.addEventListener('hashchange', route);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

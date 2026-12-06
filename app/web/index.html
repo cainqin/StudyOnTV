@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <meta name="theme-color" content="#141414">
-<title>想玩挑战 · 先学再看</title>
+<title>挑玩战 · 先学再看</title>
 <link rel="stylesheet" href="assets/css/tv.css">
 </head>
 <body>
 <div class="bg"><div class="glow glow-a"></div><div class="glow glow-b"></div><div class="grain"></div></div>
 <header class="topbar">
-  <div class="brand"><span class="logo"><i></i></span><span class="brand-text">想玩挑战</span></div>
+  <div class="brand"><span class="logo"><i></i></span><span class="brand-text">挑玩战</span></div>
   <div class="topright"><span class="pill" id="topPill">正在连接…</span><span class="clock" id="clock"></span></div>
 </header>
 <div class="update-tip" id="updateTip"><span class="update-text" id="updateText"></span><button class="update-btn focusable" id="updateGo" data-action="update-go">更新</button><button class="update-close focusable" id="updateClose" data-action="update-close" aria-label="关闭">×</button></div>
@@ -36,6 +36,17 @@
       <p class="home-note" id="homeNote"></p>
     </div>
   </section>
+  <section class="screen" id="screen-english">
+    <div class="result-wrap english-wrap">
+      <div class="result-head">
+        <p class="home-eyebrow">英语背诵</p>
+        <h1 class="home-title" id="englishTitle">英语背诵</h1>
+        <p class="home-desc" id="englishDesc"></p>
+      </div>
+      <div id="englishBody" class="english-body"></div>
+      <div class="result-actions" id="englishActions"></div>
+    </div>
+  </section>
   <section class="screen" id="screen-result">
     <div class="result-wrap">
       <div class="result-head"><p class="home-eyebrow" id="resultEyebrow">挑战结果</p><h1 class="home-title" id="resultTitle"></h1><p class="home-desc" id="resultDesc"></p></div>
@@ -52,6 +63,17 @@
   </section>
   <section class="screen" id="screen-lock">
     <div class="lock-wrap"><div class="lock-badge" id="lockIcon"></div><h1 class="lock-title" id="lockTitle"></h1><p class="lock-desc" id="lockDesc"></p><div class="lock-actions" id="lockActions"></div><p class="lock-note" id="lockNote"></p></div>
+  </section>
+  <section class="screen" id="screen-unlock">
+    <div class="unlock-wrap">
+      <p class="unlock-eyebrow">家长验证</p>
+      <h1 class="unlock-title" id="unlockTitle">家长临时解锁</h1>
+      <p class="unlock-desc" id="unlockDesc">输入管理密码，临时解锁设备使用时间，到点自动恢复学习规则。</p>
+      <div class="unlock-durations" id="unlockDurations"></div>
+      <input class="unlock-input" id="unlockPass" type="password" inputmode="text" autocomplete="off" placeholder="输入管理密码">
+      <p class="unlock-error" id="unlockError"></p>
+      <div class="unlock-actions" id="unlockActions"></div>
+    </div>
   </section>
   <section class="screen" id="screen-pair">
     <div class="pair-wrap">

@@ -60,11 +60,11 @@ export default function BankExportDialog({open,onClose,questions,filteredIncludi
     setBusy(true);
     try {
       const scopeLabel = scope === 'selected' ? '已选' : scope === 'filtered' ? '筛选' : '全部';
-      const base = safeFileName(`想玩挑战-题库-${scopeLabel}-${dateStamp()}`);
+      const base = safeFileName(`挑玩战-题库-${scopeLabel}-${dateStamp()}`);
       if (format === 'json') {
         downloadJson({
           version: 2,
-          name: '想玩挑战题库',
+          name: '挑玩战题库',
           exportedAt: new Date().toISOString(),
           scope: {type: scope, count: items.length},
           items: exportItems(),

@@ -28,7 +28,7 @@ const SAMPLE_ROWS: string[][] = [
 ];
 
 const NOTES: string[][] = [
-  ['想玩挑战 · 题库导入模板'],
+  ['挑玩战 · 题库导入模板'],
   ['1. 只修改「题目」Sheet；「说明」Sheet 可以保留或删除。'],
   ['2. 「题型」可写 单选/多选/判断/填空/主观题，也可写 single/multiple/boolean/text/subjective。'],
   ['3. 选择题：选项从 A 列开始填写，至少 2 个；正确答案写字母（单选 B，多选 A,C）。'],
@@ -154,11 +154,11 @@ export default function BankImportDialog({open,onClose,onImported,questions}:{
 
   async function downloadTemplate(format: 'xlsx'|'csv') {
     try {
-      if (format === 'csv') downloadCsv([EXPORT_HEADERS,...SAMPLE_ROWS], '想玩挑战-题库导入模板.csv');
+      if (format === 'csv') downloadCsv([EXPORT_HEADERS,...SAMPLE_ROWS], '挑玩战-题库导入模板.csv');
       else await downloadXlsx([
         {name:'题目',rows:[EXPORT_HEADERS,...SAMPLE_ROWS],widths:[9,42,20,20,20,20,20,20,20,20,14,24,28,28,12,12,9,32,9,24]},
         {name:'说明',rows:NOTES,widths:[100]},
-      ], '想玩挑战-题库导入模板.xlsx');
+      ], '挑玩战-题库导入模板.xlsx');
       toast.success('模板已下载');
     } catch (error: any) { toast.error(error?.message || '模板下载失败'); }
   }

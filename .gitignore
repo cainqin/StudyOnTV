@@ -39,3 +39,6 @@ studyontv-release.jks
 .kotlin/
 
 /release-artifacts/
+
+# 敏感：本地保存的管理密码等敏感文件
+密码.txt

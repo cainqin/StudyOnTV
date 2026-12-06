@@ -1,15 +1,19 @@
 package com.studyontv.tv
 
+import android.Manifest
 import android.app.Activity
-import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
+import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.media.MediaRecorder
 import android.os.Build
 import android.speech.tts.TextToSpeech
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
+import java.io.File
 import java.util.Locale
+import java.util.UUID
 
 open class DeviceBridge(protected val activity: Activity, private val connectionAllowed: Boolean = false, private val web: android.webkit.WebView? = null) {
     @JavascriptInterface
@@ -38,7 +42,7 @@ open class DeviceBridge(protected val activity: Activity, private val connection
         if (!connectionAllowed) return false
         return try {
             val manager = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return false
-            manager.setPrimaryClip(android.content.ClipData.newPlainText("想玩挑战", value))
+            manager.setPrimaryClip(android.content.ClipData.newPlainText("挑玩战", value))
             true
         } catch (e: Exception) {
             Diag.warn("UI", "copyText failed: ${e.message}")
@@ -152,8 +156,121 @@ open class DeviceBridge(protected val activity: Activity, private val connection
     }
 
     @JavascriptInterface
+    fun speakEnglish(text: String, rate: Float = 1f) {
+        if (text.isBlank()) return
+        val lang = if (BuildConfig.FLAVOR == "tv") Locale.US else Locale.US
+        activity.runOnUiThread {
+            if (tts == null) {
+                tts = TextToSpeech(activity) { status ->
+                    if (status == TextToSpeech.SUCCESS) {
+                        tts?.language = lang
+                        tts?.setSpeechRate(rate.coerceIn(0.5f, 1.5f))
+                        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "sotv_en")
+                    }
+                }
+            } else {
+                tts?.language = lang
+                tts?.setSpeechRate(rate.coerceIn(0.5f, 1.5f))
+                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "sotv_en")
+            }
+        }
+    }
+
+    @JavascriptInterface
     fun stopReading() {
         tts?.stop()
+    }
+
+    private var recorder: MediaRecorder? = null
+    private var recordFile: File? = null
+    private var recordStartedAt = 0L
+
+    @JavascriptInterface
+    fun hasRecordPermission(): Boolean =
+        activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    @JavascriptInterface
+    fun requestRecordPermission() {
+        if (hasRecordPermission()) return
+        activity.runOnUiThread {
+            activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 731)
+        }
+    }
+
+    @JavascriptInterface
+    fun startRecording(): String {
+        return try {
+            if (!hasRecordPermission()) return JSONObject().put("ok", false).put("error", "no_permission").toString()
+            if (recorder != null) return JSONObject().put("ok", false).put("error", "recording").toString()
+            stopReading()
+            val dir = DeviceRuntime.store.englishRecordingDir()
+            val file = File(dir, "rec-" + UUID.randomUUID().toString() + ".m4a")
+            val rec = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(activity) else MediaRecorder()
+            rec.setAudioSource(MediaRecorder.AudioSource.MIC)
+            rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            rec.setAudioSamplingRate(16000)
+            rec.setAudioEncodingBitRate(64000)
+            rec.setAudioChannels(1)
+            rec.setOutputFile(file.absolutePath)
+            rec.prepare()
+            rec.start()
+            recorder = rec
+            recordFile = file
+            recordStartedAt = System.currentTimeMillis()
+            JSONObject().put("ok", true).toString()
+        } catch (e: Exception) {
+            try { recorder?.release() } catch (_: Exception) {}
+            recorder = null; recordFile = null
+            JSONObject().put("ok", false).put("error", e.message ?: "record_failed").toString()
+        }
+    }
+
+    @JavascriptInterface
+    fun stopRecording(): String {
+        return try {
+            val rec = recorder ?: return JSONObject().put("ok", false).put("error", "not_recording").toString()
+            val file = recordFile
+            rec.stop()
+            try { rec.release() } catch (_: Exception) {}
+            recorder = null
+            recordFile = null
+            if (file == null || !file.exists()) return JSONObject().put("ok", false).put("error", "no_file").toString()
+            val duration = System.currentTimeMillis() - recordStartedAt
+            JSONObject().put("ok", true).put("fileName", file.name)
+                .put("durationMs", duration).put("size", file.length()).toString()
+        } catch (e: Exception) {
+            try { recorder?.release() } catch (_: Exception) {}
+            recorder = null; recordFile = null
+            JSONObject().put("ok", false).put("error", e.message ?: "stop_failed").toString()
+        }
+    }
+
+    private var player: MediaPlayer? = null
+
+    @JavascriptInterface
+    fun playRecording(recordingId: String) {
+        activity.runOnUiThread {
+            try {
+                player?.release()
+                val file = DeviceRuntime.store.englishRecordingFile(recordingId) ?: return@runOnUiThread
+                player = MediaPlayer().apply {
+                    setDataSource(file.absolutePath)
+                    setOnCompletionListener { it.release(); if (player === it) player = null }
+                    prepare()
+                    start()
+                }
+            } catch (e: Exception) {
+                try { player?.release() } catch (_: Exception) {}
+                player = null
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun stopPlayback() {
+        try { player?.stop(); player?.release() } catch (_: Exception) {}
+        player = null
     }
 
     companion object {

@@ -48,7 +48,7 @@ export default function DevicePanel({sessionId,onPasswordChanged,only}:{sessionI
  const displayToken=issued||'<集成令牌>';
  const stateCurl=`curl "${integrationBase}/api/state" -H "Authorization: Bearer ${displayToken}"`;
  const unlockCurl=`curl -X POST "${integrationBase}/api/remote" -H "Authorization: Bearer ${displayToken}" -H "Content-Type: application/json" -d '{"action":"unlock","minutes":30}'`;
- const haYaml=`sensor:\n  - platform: rest\n    name: 想玩挑战\n    resource: ${integrationBase}/api/state\n    headers:\n      Authorization: Bearer <集成令牌>\n    value_template: "{{ value_json.learning.remainingSeconds }}"\n    json_attributes:\n      - learning\n      - today\n    scan_interval: 60`;
+ const haYaml=`sensor:\n  - platform: rest\n    name: 挑玩战\n    resource: ${integrationBase}/api/state\n    headers:\n      Authorization: Bearer <集成令牌>\n    value_template: "{{ value_json.learning.remainingSeconds }}"\n    json_attributes:\n      - learning\n      - today\n    scan_interval: 60`;
  const password=useMutation({mutationFn:()=>api('/api/password','POST',{current:pw.current,password:pw.next}),onSuccess:()=>{toast.success('管理密码已修改，请用新密码重新登录');setPw({current:'',next:'',confirm:''});onPasswordChanged();},onError:(e:any)=>toast.error(e.message)});
  function changePassword(){if(pw.next.length<6||pw.next.length>64)return toast.error('新密码需要 6–64 位');if(pw.next!==pw.confirm)return toast.error('两次输入的新密码不一致');password.mutate();}
  const u=update.data;

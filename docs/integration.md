@@ -62,7 +62,7 @@ Home Assistant：
 # configuration.yaml
 sensor:
   - platform: rest
-    name: 想玩挑战
+    name: 挑玩战
     resource: http://192.168.1.20:8099/api/state
     headers:
       Authorization: !secret studyontv_token

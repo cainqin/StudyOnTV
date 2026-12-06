@@ -113,15 +113,15 @@ class OnboardingActivity : Activity() {
         val brand = android.os.Build.MANUFACTURER.lowercase()
         val brandTip = when {
             brand.contains("huawei") || brand.contains("honor") ->
-                if (tv) "华为 / 荣耀智慧屏：设置 → 应用 → 想玩挑战 → 权限，开启悬浮窗；在应用启动管理里允许自启动和后台运行"
-                else "华为 / 荣耀：设置 → 应用和服务 → 应用启动管理 → 想玩挑战 → 手动管理，允许自启动、关联启动、后台活动；设置 → 电池 → 更多电池设置，允许后台活动。安装前如提示纯净模式，请先退出。若系统没有“使用情况访问”入口，开启悬浮窗和无障碍即可，计时会按亮屏时间计算。"
-            brand.contains("tcl") -> "TCL 电视：设置 → 应用 → 想玩挑战 → 自启动，开启「允许自启动」"
-            brand.contains("hisense") || brand.contains("vidaa") -> "海信电视：设置 → 应用管理 → 想玩挑战 → 权限 → 允许自启动"
-            brand.contains("skyworth") || brand.contains("coocaa") -> "创维 / 酷开电视：设置 → 应用管理 → 想玩挑战 → 权限，开启悬浮窗；在电视管家或应用管理里允许自启动和后台运行"
+                if (tv) "华为 / 荣耀智慧屏：设置 → 应用 → 挑玩战 → 权限，开启悬浮窗；在应用启动管理里允许自启动和后台运行"
+                else "华为 / 荣耀：设置 → 应用和服务 → 应用启动管理 → 挑玩战 → 手动管理，允许自启动、关联启动、后台活动；设置 → 电池 → 更多电池设置，允许后台活动。安装前如提示纯净模式，请先退出。若系统没有“使用情况访问”入口，开启悬浮窗和无障碍即可，计时会按亮屏时间计算。"
+            brand.contains("tcl") -> "TCL 电视：设置 → 应用 → 挑玩战 → 自启动，开启「允许自启动」"
+            brand.contains("hisense") || brand.contains("vidaa") -> "海信电视：设置 → 应用管理 → 挑玩战 → 权限 → 允许自启动"
+            brand.contains("skyworth") || brand.contains("coocaa") -> "创维 / 酷开电视：设置 → 应用管理 → 挑玩战 → 权限，开启悬浮窗；在电视管家或应用管理里允许自启动和后台运行"
             brand.contains("xiaomi") || brand.contains("redmi") ->
-                if (tv) "小米电视：设置 → 应用 → 应用管理 → 想玩挑战 → 自启动，开启。注意：小米 HyperOS 建议不授予悬浮窗权限，否则可能被系统强杀"
-                else "小米 / Redmi 手机：设置 → 应用设置 → 应用管理 → 想玩挑战 → 权限管理，开启显示悬浮窗、后台弹出界面、自启动；省电策略设为“无限制”；最近任务上锁。"
-            brand.contains("changhong") -> "长虹电视：设置 → 应用管理 → 想玩挑战 → 允许后台运行"
+                if (tv) "小米电视：设置 → 应用 → 应用管理 → 挑玩战 → 自启动，开启。注意：小米 HyperOS 建议不授予悬浮窗权限，否则可能被系统强杀"
+                else "小米 / Redmi 手机：设置 → 应用设置 → 应用管理 → 挑玩战 → 权限管理，开启显示悬浮窗、后台弹出界面、自启动；省电策略设为“无限制”；最近任务上锁。"
+            brand.contains("changhong") -> "长虹电视：设置 → 应用管理 → 挑玩战 → 允许后台运行"
             else -> null
         }
         if (brandTip != null) list.addView(TvUi.text(this, brandTip, if (tv) 12f else 11f, p.text3),

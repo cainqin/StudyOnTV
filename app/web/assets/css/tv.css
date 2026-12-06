@@ -918,3 +918,37 @@ html:not(.tv-device) .wrong-row { color: #5b6659; }
 html:not(.tv-device) .wrong-row b { color: #2f3a2c; }
 html:not(.tv-device) .wrong-tip { color: #7b8578; border-top-color: #edf0e9; }
 
+
+/* ---------- ”¢”Ô±≥À– ---------- */
+.english-card { display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column; align-items:flex-start; width:100%; margin-bottom:1.6rem; padding:2.2rem 2.6rem; text-align:left; }
+.english-card b { font-size:2.8rem; color:#FFB020; }
+.english-card-sub { margin-top:.6rem; font-size:1.7rem; color:#9A9AA4; }
+.english-para { font-size:2.4rem; line-height:1.8; color:#E9E9EC; white-space:pre-wrap; margin-bottom:2rem; }
+.english-trans { font-size:2rem; line-height:1.7; color:#A2A2AA; white-space:pre-wrap; }
+.english-sentence { display:block; font-size:3.4rem; line-height:1.75; font-weight:600; color:#FFFFFF; min-height:9rem; white-space:pre-wrap; background:rgba(255,255,255,.08); border:.2rem solid rgba(255,255,255,.14); border-radius:1.8rem; padding:2.4rem 2.8rem; }
+html:not(.tv-device) .english-card b { font-size:20px; color:var(--m-primary, #a06f24); }
+html:not(.tv-device) .english-sentence { font-size:26px; line-height:1.75; font-weight:600; color:var(--m-text); background:var(--m-surface); border:1px solid var(--m-line); border-radius:16px; padding:18px 20px; min-height:88px; }
+html:not(.tv-device) .english-para { font-size:20px; color:var(--m-text); }
+html:not(.tv-device) .english-trans { font-size:17px; color:var(--m-text-2); }
+
+
+/* ---------- \u5bb6\u957f\u4e34\u65f6\u89e3\u9501\uff08\u5bc6\u7801\uff09 ---------- */
+.unlock-wrap { width:100%; max-width:118rem; margin:0 auto; padding:3rem 0; display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column; -webkit-align-items:center; align-items:center; text-align:center; }
+.unlock-eyebrow { margin:0 0 1.2rem; font-size:2rem; font-weight:600; color:#FFB020; letter-spacing:.04em; }
+.unlock-title { margin:0 0 2.2rem; font-size:6rem; font-weight:800; line-height:1.24; color:#FAFAFB; letter-spacing:-.015em; }
+.unlock-desc { margin:0 0 3.4rem; font-size:2.3rem; line-height:1.7; color:#A2A2AA; }
+.unlock-durations { display:-webkit-flex; display:flex; -webkit-flex-wrap:wrap; flex-wrap:wrap; gap:1.6rem; -webkit-justify-content:center; justify-content:center; margin:0 0 2.6rem; }
+.unlock-durations .btn { margin-right:0; }
+.unlock-input { width:100%; max-width:64rem; margin:0 0 1.4rem; padding:1.8rem 2.4rem; font-size:2.6rem; color:#FAFAFB; background:#121214; border:2px solid #2A2A30; border-radius:1.6rem; text-align:center; letter-spacing:.3em; }
+.unlock-input:focus { outline:none; border-color:#FFB020; }
+.unlock-error { min-height:2.4rem; margin:0 0 2rem; font-size:1.8rem; color:#FF7A6B; }
+.unlock-actions { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
+
+html:not(.tv-device) .unlock-wrap { padding:48px 16px; min-height:65vh; }
+html:not(.tv-device) .unlock-eyebrow { color:var(--m-text-2); font-size:14px; letter-spacing:1px; }
+html:not(.tv-device) .unlock-title { color:var(--m-text); font-size:32px; font-weight:600; }
+html:not(.tv-device) .unlock-desc { color:var(--m-text-2); font-size:16px; line-height:1.8; margin-bottom:22px; }
+html:not(.tv-device) .unlock-durations { gap:10px; margin-bottom:20px; }
+html:not(.tv-device) .unlock-input { width:100%; max-width:400px; font-size:20px; padding:14px 16px; background:var(--m-surface); color:var(--m-text); border:1px solid var(--m-line); border-radius:14px; letter-spacing:.2em; }
+html:not(.tv-device) .unlock-input:focus { border-color:var(--m-ring); }
+html:not(.tv-device) .unlock-error { color:var(--m-bad); font-size:14px; }
